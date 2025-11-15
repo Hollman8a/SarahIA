@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Encuentra tu IA</title>
+    <!-- Carga de Tailwind CSS para el diseño -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Configuración personalizada de Tailwind y fuentes */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        
+        :root {
+            --bg-color: #f8f7f3; /* Color de fondo muy claro, casi blanco */
+            --text-color: #111827; /* Gris oscuro para el texto principal */
+            --primary-color: #3f7bbc; /* Color primario (ya no se usa para el modal, pero se mantiene como referencia) */
+            --gemini-color: #1a73e8; /* Azul para la nueva funcionalidad Gemini */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Estilo para las tarjetas de imagen redondeadas */
+        .image-card {
+            background-color: white;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            border-radius: 1.5rem; /* rounded-3xl */
+            overflow: hidden;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.3s ease;
+        }
+
+        .image-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Estilo para simular el fondo de las imágenes */
+        .image-placeholder-1 { background-color: #d1d5db; }
+        .image-placeholder-2 { background-color: #e5e7eb; }
+        .image-placeholder-3 { background-color: #f3f4f6; }
+        .image-placeholder-4 { background-color: #9ca3af; }
+
+        /* Estilos específicos para el modal de Gemini */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: none; /* Oculto por defecto */
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: white;
+            border-radius: 1.5rem;
+            width: 90%;
+            max-width: 700px; /* Tamaño máximo para Gemini */
+            height: 90%;
+            max-height: 700px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.15);
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: flex-end;
+            padding: 0.75rem;
+            border-top-left-radius: 1.5rem;
+            border-top-right-radius: 1.5rem;
+            background-color: var(--gemini-color); /* Solo aplica al modal de Gemini */
+        }
+        
+        /* Estilos del botón de cierre */
+        .close-button {
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        .close-button:hover {
+            transform: scale(1.1);
+        }
+        
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--gemini-color);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+    </style>
+    
+    <!-- Scripts OFICIALES de Botpress para la burbuja flotante -->
+    <script src="https://cdn.botpress.cloud/webchat/v3.3/inject.js" defer></script>
+    <script src="https://files.bpcontent.cloud/2025/11/15/16/20251115160519-8150DVDV.js" defer></script>
+</head>
+
+<body class="p-4 sm:p-8">
+
+    <!-- Modal Overlay para el Generador de Ideas (Gemini API) -->
+    <div id="gemini-modal" class="modal-overlay" onclick="closeGeminiModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <!-- Header del modal con botón de cierre -->
+            <div class="modal-header">
+                <h2 class="text-xl font-bold text-white mr-auto ml-4">✨ Generador de Ideas con Gemini</h2>
+                <button onclick="closeGeminiModal()" class="close-button">&times;</button>
+            </div>
+            
+            <div class="p-6 flex flex-col space-y-4 overflow-y-auto h-full">
+                <!-- Input Section -->
+                <div class="flex flex-col space-y-2">
+                    <label for="idea-input" class="text-sm font-semibold text-gray-700">Introduce un concepto (Ej: "App de cocina saludable", "Herramienta para escritores de ciencia ficción"):</label>
+                    <textarea id="idea-input" rows="3" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Escribe tu concepto o idea aquí..."></textarea>
+                    
+                    <button id="generate-button" onclick="generateIdea()" class="mt-2 px-6 py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition duration-200 shadow-md flex items-center justify-center disabled:opacity-50">
+                        Generar 3 Ideas de Apps
+                    </button>
+                </div>
+                
+                <!-- Output Section -->
+                <div class="flex-grow bg-gray-50 p-4 border border-gray-200 rounded-lg shadow-inner flex flex-col space-y-4">
+                    <h3 class="text-lg font-bold text-gray-800 border-b pb-2">Resultado de la IA:</h3>
+                    
+                    <div id="loading-indicator" class="hidden flex justify-center items-center py-10">
+                        <div class="loading-spinner"></div>
+                        <p class="ml-4 text-gray-600">Generando ideas...</p>
+                    </div>
+
+                    <div id="idea-output" class="text-gray-700 prose max-w-none overflow-y-auto flex-grow">
+                        <p>Las ideas generadas por la inteligencia artificial aparecerán aquí.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 1. Sección de Navegación (Header) -->
+    <header class="w-full max-w-7xl flex justify-between items-start mb-16">
+        <!-- Logo y texto pequeño (simulado con icono y texto) -->
+        <div class="flex items-center space-x-2">
+            <!-- El SVG original ha sido reemplazado por la imagen local 'image_59b3e2.png' -->
+            <div class="p-2 bg-purple-100 rounded-full shadow-lg">
+                <!-- 
+                    IMPORTANTE: Para que esta imagen funcione, el archivo 'image_59b3e2.png' 
+                    debe estar en la misma carpeta que este archivo HTML.
+                -->
+                <img src="icono.png" alt="Logo de la Aplicación" class="h-8 w-8 object-cover rounded-full">
+            </div>
+            <span class="text-xs text-gray-500 hidden sm:block">Encuentra tu IA</span>
+        </div>
+
+        <!-- Botones de navegación con el estilo del mockup -->
+        <div class="flex space-x-3">
+            <button class="px-5 py-2.5 bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold rounded-full transition-all duration-200">
+                Home
+            </button>
+            <button class="px-5 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold rounded-full transition-all duration-200">
+                Contact
+            </button>
+        </div>
+    </header>
+
+    <!-- 2. Contenido Central (Grid y Texto) -->
+    <main class="w-full max-w-7xl relative flex flex-col items-center">
+        <!-- Grid de Imágenes (Simulación de Layout) -->
+        <div class="absolute inset-0 grid grid-cols-5 grid-rows-5 gap-8 pointer-events-none opacity-80 max-h-[700px]">
+            <!-- Fila 1: 3, 2 -->
+            <div class="col-span-1 row-span-1 image-card image-placeholder-2 ml-10 mt-10" style="grid-column: 1 / 2; grid-row: 1 / 2;"></div>
+            <div class="col-span-1 row-span-1 image-card image-placeholder-4 mr-10" style="grid-column: 2 / 3; grid-row: 1 / 2;"></div>
+            <div class="col-span-1 row-span-1 image-card image-placeholder-2" style="grid-column: 5 / 6; grid-row: 1 / 2;"></div>
+            
+            <!-- Fila 3: 2, 4 -->
+            <div class="col-span-1 row-span-1 image-card image-placeholder-3 ml-20" style="grid-column: 2 / 3; grid-row: 3 / 4;"></div>
+            <div class="col-span-1 row-span-1 image-card image-placeholder-1 mr-20" style="grid-column: 4 / 5; grid-row: 3 / 4;"></div>
+            
+            <!-- Fila 5: 3, 4 -->
+            <div class="col-span-1 row-span-1 image-card image-placeholder-2 ml-10 mb-10" style="grid-column: 3 / 4; grid-row: 5 / 6;"></div>
+            <div class="col-span-1 row-span-1 image-card image-placeholder-4 mr-10 mb-10" style="grid-column: 4 / 5; grid-row: 5 / 6;"></div>
+        </div>
+
+        <!-- Texto Central -->
+        <div class="relative z-10 text-center mt-12 mb-16 px-4">
+            <h1 class="text-6xl sm:text-7xl lg:text-8xl font-extrabold mb-8 leading-tight">
+                Encuentra tu IA
+            </h1>
+            <p class="max-w-xl mx-auto text-lg font-medium text-gray-700">
+                ¡Bienvenido a Encuentra tu IA! Mi nombre es SarahiA y estoy aquí para ayudarte a encontrar la herramienta de IA adecuada que te permita llevar a cabo esa gran idea que tienes.
+            </p>
+
+            <!-- Contenedor de Botones -->
+            <div class="flex flex-col sm:flex-row justify-center space-y-4 sm:space-y-0 sm:space-x-4 mt-8">
+                <!-- Botón para abrir/cerrar el Chatbot (Botpress - usa toggle()) -->
+                <button onclick="window.botpress && window.botpress.toggle()" class="px-8 py-4 bg-black text-white font-bold text-lg rounded-2xl shadow-xl transition-transform duration-200 hover:scale-[1.03] hover:shadow-2xl active:scale-[0.98]">
+                    ¿Qué necesitas crear hoy?
+                </button>
+
+            </div>
+        </div>
+    </main>
+    
+    <!-- 3. Footer -->
+    <footer class="w-full max-w-7xl flex justify-between items-end mt-auto pt-16 pb-4">
+        <div class="flex items-center space-x-2 text-sm text-gray-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/></svg>
+            <span>Colombia</span>
+        </div>
+        <div class="mb-16">
+            <button class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold rounded-full transition-all duration-200">
+            SarahIA. All rights reserved. Copyright 2025
+        </button>
+        </div>
+        
+    </footer>
+
+
+    <script>
+        // --- Gemini API Configuration ---
+        const apiKey = ""; // Keep as-is; it will be provided by the environment
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+        // Utility function for robust API calls with exponential backoff
+        async function retryFetch(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.status !== 429) { // Not a rate limit error
+                        return response;
+                    }
+                    // Handle rate limiting (429 Too Many Requests)
+                    await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000 + Math.random() * 1000));
+                } catch (error) {
+                    if (i === maxRetries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000 + Math.random() * 1000));
+                }
+            }
+        }
+
+
+        // --- Gemini Idea Generator Functions ---
+        const geminiModal = document.getElementById('gemini-modal');
+        const ideaInput = document.getElementById('idea-input');
+        const ideaOutput = document.getElementById('idea-output');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const generateButton = document.getElementById('generate-button');
+
+        function openGeminiModal() {
+            geminiModal.style.display = 'flex';
+            ideaOutput.innerHTML = '<p>Las ideas generadas por la inteligencia artificial aparecerán aquí.</p>';
+        }
+
+        function closeGeminiModal(event) {
+            if (event && event.target !== geminiModal) return;
+            geminiModal.style.display = 'none';
+        }
+
+        async function generateIdea() {
+            const userPrompt = ideaInput.value.trim();
+            if (!userPrompt) {
+                ideaOutput.innerHTML = '<p class="text-red-600">Por favor, introduce un concepto o idea para generar.</p>';
+                return;
+            }
+
+            // UI Feedback: Disable button and show loading spinner
+            generateButton.disabled = true;
+            generateButton.textContent = 'Generando...';
+            ideaOutput.innerHTML = '';
+            loadingIndicator.classList.remove('hidden');
+
+            try {
+                // System instruction to guide the model's response
+                const systemPrompt = "Actúa como un estratega de IA y un analista de mercado. El usuario ha proporcionado un concepto o idea general. Tu tarea es generar una respuesta estructurada en Markdown que contenga: 1. Un resumen conciso del concepto del usuario. 2. Desarrollo de 3 ideas de aplicaciones o proyectos de software/IA innovadores que se deriven de este concepto. Cada idea debe incluir: Nombre (en negrita), Breve Descripción (el problema que resuelve y la solución) y Tecnología Clave de IA (ej: Procesamiento de Lenguaje Natural, Visión por Computadora, Modelos de Recomendación).";
+
+                const payload = {
+                    contents: [{ parts: [{ text: userPrompt }] }],
+                    systemInstruction: {
+                        parts: [{ text: systemPrompt }]
+                    },
+                };
+
+                const response = await retryFetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                
+                // Extract the generated text
+                const generatedText = result.candidates?.[0]?.content?.parts?.[0]?.text || "Error: No se pudo generar el texto. Inténtalo de nuevo.";
+                
+                // Simple Markdown rendering (replace \n with <br> for basic formatting)
+                // A better approach would be a Markdown parser, but for simplicity:
+                ideaOutput.innerHTML = marked(generatedText);
+
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                ideaOutput.innerHTML = `<p class="text-red-600">Ocurrió un error al conectar con el generador de IA. Por favor, revisa la consola para más detalles. (${error.message})</p>`;
+            } finally {
+                // UI Feedback: Reset button and hide loading spinner
+                loadingIndicator.classList.add('hidden');
+                generateButton.disabled = false;
+                generateButton.textContent = 'Generar 3 Ideas de Apps';
+            }
+        }
+
+        // Simple Markdown parser for the output (for bold, lists, and new lines)
+        function marked(markdown) {
+            // Replace bold (**text**)
+            let html = markdown.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            // Replace lists (simple markdown list to HTML ul/li)
+            html = html.replace(/(\r\n|\r|\n)\*\s/g, '\n<li>');
+            html = html.replace(/\n\s*-\s/g, '\n<li>');
+            html = '<ul>' + html.replace(/\n<li>/g, '</li><li>') + '</li></ul>';
+            // Remove initial <ul> tags if no list was present
+            if (html.startsWith('<ul>') && html.endsWith('</li></ul>')) {
+                html = html.replace('<ul></li>', '');
+                html = html.replace('</li></ul>', '');
+            } else if (html.startsWith('<ul>')) {
+                // Clean up: simple replace for new lines as paragraphs
+                html = html.replace(/(\r\n|\r|\n){2,}/g, '</p><p>');
+                html = '<p>' + html + '</p>';
+            }
+            
+            // Final cleanup for code blocks (simple fix for pre-formatted blocks)
+            html = html.replace(/```(.*?)\n/gs, '<pre><code>').replace(/```/g, '</code></pre>');
+
+            return html;
+        }
+
+    </script>
+    <!-- Placeholder for simple markdown function to prevent errors -->
+    <script>
+        if (typeof marked !== 'function') {
+            window.marked = function(text) {
+                // Fallback for basic markdown rendering (handles bold and new lines)
+                let html = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                html = html.replace(/(\r\n|\r|\n)/g, '<br>');
+                return html;
+            };
+        }
+    </script>
+</body>
+</html>
